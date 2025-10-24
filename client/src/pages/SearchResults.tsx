@@ -19,6 +19,7 @@ interface VideoData {
   duration: string;
   durationSeconds: number;
   isShort: boolean;
+  channelSubscribers?: number;
 }
 
 interface SearchResultsData {
@@ -100,18 +101,26 @@ export default function SearchResults() {
       "動画長",
       "タイプ",
       "公開日",
+      "再生数/登録者数比率",
     ];
 
-    const rows = filteredVideos.map((video) => [
-      video.title,
-      video.channelTitle,
-      video.viewCount,
-      video.likeCount,
-      video.commentCount,
-      `${Math.floor(video.durationSeconds / 60)}:${String(video.durationSeconds % 60).padStart(2, "0")}`,
-      video.isShort ? "ショート" : "通常",
-      new Date(video.publishedAt).toLocaleDateString("ja-JP"),
-    ]);
+    const rows = filteredVideos.map((video) => {
+      const ratio = video.channelSubscribers 
+        ? ((video.viewCount / video.channelSubscribers) * 100).toFixed(2)
+        : "N/A";
+      
+      return [
+        video.title,
+        video.channelTitle,
+        video.viewCount,
+        video.likeCount,
+        video.commentCount,
+        `${Math.floor(video.durationSeconds / 60)}:${String(video.durationSeconds % 60).padStart(2, "0")}`,
+        video.isShort ? "ショート" : "通常",
+        new Date(video.publishedAt).toLocaleDateString("ja-JP"),
+        ratio,
+      ];
+    });
 
     const csvContent = [
       headers.join(","),
@@ -294,80 +303,113 @@ export default function SearchResults() {
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200">
-                    <th className="text-left py-3 px-4 font-semibold text-slate-700">
-                      タイトル
-                    </th>
-                    <th className="text-left py-3 px-4 font-semibold text-slate-700">
-                      チャンネル
-                    </th>
-                    <th className="text-right py-3 px-4 font-semibold text-slate-700">
-                      再生数
-                    </th>
-                    <th className="text-right py-3 px-4 font-semibold text-slate-700">
-                      高評価
-                    </th>
-                    <th className="text-right py-3 px-4 font-semibold text-slate-700">
-                      コメント
-                    </th>
-                    <th className="text-center py-3 px-4 font-semibold text-slate-700">
-                      タイプ
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredVideos.map((video, index) => (
-                    <tr
+              <div className="grid grid-cols-1 gap-4">
+                {filteredVideos.map((video, index) => {
+                  const performanceRatio = video.channelSubscribers
+                    ? ((video.viewCount / video.channelSubscribers) * 100).toFixed(2)
+                    : "N/A";
+
+                  return (
+                    <div
                       key={index}
-                      className="border-b border-slate-100 hover:bg-slate-50"
+                      className="border border-slate-200 rounded-lg p-4 hover:bg-slate-50 transition-colors"
                     >
-                      <td className="py-3 px-4 text-slate-900">
-                        <a
-                          href={`https://youtube.com/watch?v=${video.videoId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-blue-600 hover:underline truncate block max-w-xs"
-                          title={video.title}
-                        >
-                          {video.title}
-                        </a>
-                      </td>
-                      <td className="py-3 px-4 text-slate-700 truncate max-w-xs">
-                        <a
-                          href={`https://youtube.com/channel/${video.channelId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-blue-600 hover:underline"
-                        >
-                          {video.channelTitle}
-                        </a>
-                      </td>
-                      <td className="text-right py-3 px-4 text-slate-700 font-medium">
-                        {video.viewCount.toLocaleString("ja-JP")}
-                      </td>
-                      <td className="text-right py-3 px-4 text-slate-700 font-medium">
-                        {video.likeCount.toLocaleString("ja-JP")}
-                      </td>
-                      <td className="text-right py-3 px-4 text-slate-700 font-medium">
-                        {video.commentCount.toLocaleString("ja-JP")}
-                      </td>
-                      <td className="text-center py-3 px-4">
-                        <span
-                          className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
-                            video.isShort
-                              ? "bg-purple-100 text-purple-700"
-                              : "bg-blue-100 text-blue-700"
-                          }`}
-                        >
-                          {video.isShort ? "ショート" : "通常"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      <div className="flex gap-4">
+                        {/* サムネイル */}
+                        <div className="flex-shrink-0">
+                          <a
+                            href={`https://youtube.com/watch?v=${video.videoId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block"
+                          >
+                            <img
+                              src={video.thumbnailUrl}
+                              alt={video.title}
+                              className="w-32 h-24 object-cover rounded-md hover:opacity-80 transition-opacity"
+                            />
+                          </a>
+                        </div>
+
+                        {/* 動画情報 */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2 mb-2">
+                            <div className="flex-1">
+                              <a
+                                href={`https://youtube.com/watch?v=${video.videoId}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-600 hover:underline font-semibold line-clamp-2"
+                                title={video.title}
+                              >
+                                {video.title}
+                              </a>
+                              <p className="text-sm text-slate-600 mt-1">
+                                <a
+                                  href={`https://youtube.com/channel/${video.channelId}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-blue-600 hover:underline"
+                                >
+                                  {video.channelTitle}
+                                </a>
+                              </p>
+                            </div>
+                            <span
+                              className={`inline-block px-2 py-1 rounded text-xs font-semibold flex-shrink-0 ${
+                                video.isShort
+                                  ? "bg-purple-100 text-purple-700"
+                                  : "bg-blue-100 text-blue-700"
+                              }`}
+                            >
+                              {video.isShort ? "ショート" : "通常"}
+                            </span>
+                          </div>
+
+                          {/* メトリクス */}
+                          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
+                            <div>
+                              <p className="text-slate-600 text-xs">再生数</p>
+                              <p className="font-semibold text-slate-900">
+                                {video.viewCount.toLocaleString("ja-JP")}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-slate-600 text-xs">高評価</p>
+                              <p className="font-semibold text-slate-900">
+                                {video.likeCount.toLocaleString("ja-JP")}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-slate-600 text-xs">コメント</p>
+                              <p className="font-semibold text-slate-900">
+                                {video.commentCount.toLocaleString("ja-JP")}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-slate-600 text-xs">動画長</p>
+                              <p className="font-semibold text-slate-900">
+                                {Math.floor(video.durationSeconds / 60)}:{String(video.durationSeconds % 60).padStart(2, "0")}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-slate-600 text-xs">再生数/登録者数</p>
+                              <p className="font-semibold text-slate-900">
+                                {performanceRatio === "N/A" ? "N/A" : `${performanceRatio}%`}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* 公開日 */}
+                          <p className="text-xs text-slate-500 mt-2">
+                            公開日: {new Date(video.publishedAt).toLocaleDateString("ja-JP")}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </CardContent>
         </Card>

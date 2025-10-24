@@ -140,11 +140,31 @@ export const appRouter = router({
             console.log("[YouTube Search] No video stats found");
             return { videos: [], summary: { totalVideos: 0, query: input.query } };
           }
+
+          // チャンネルIDを抽出してチャンネル情報を取得
+          const uniqueChannelIds = new Set(videoStats.map((v: any) => v.snippet.channelId));
+          const channelIds = Array.from(uniqueChannelIds) as string[];
+          const channelInfoMap: Record<string, any> = {};
+          
+          for (const channelId of channelIds) {
+            try {
+              const channelInfo = await getChannelInfo(channelId);
+              if (channelInfo) {
+                channelInfoMap[channelId] = {
+                  subscriberCount: parseInt(channelInfo.statistics?.subscriberCount || "0"),
+                };
+              }
+            } catch (error) {
+              console.log(`[YouTube Search] Failed to get channel info for ${channelId}`);
+            }
+          }
           
           const videos = videoStats.map((video: any) => {
             const duration = video.contentDetails?.duration || "PT0S";
             const durationSeconds = parseDuration(duration);
             const isShort: boolean = durationSeconds <= 60;
+            const channelId = video.snippet.channelId;
+            const subscriberCount = channelInfoMap[channelId]?.subscriberCount || 0;
 
             return {
               videoId: video.id,
@@ -152,14 +172,15 @@ export const appRouter = router({
               channelTitle: video.snippet.channelTitle,
               channelId: video.snippet.channelId,
               description: video.snippet.description,
-              publishedAt: new Date(video.snippet.publishedAt),
-              viewCount: parseInt(video.statistics.viewCount || "0"),
-              likeCount: parseInt(video.statistics.likeCount || "0"),
-              commentCount: parseInt(video.statistics.commentCount || "0"),
-              thumbnailUrl: video.snippet.thumbnails.default?.url,
-              duration,
+              publishedAt: video.snippet.publishedAt,
+              viewCount: parseInt(video.statistics?.viewCount || "0"),
+              likeCount: parseInt(video.statistics?.likeCount || "0"),
+              commentCount: parseInt(video.statistics?.commentCount || "0"),
+              thumbnailUrl: video.snippet.thumbnails?.medium?.url || "",
+              duration: video.contentDetails?.duration || "PT0S",
               durationSeconds,
               isShort,
+              channelSubscribers: subscriberCount,
             };
           });
 

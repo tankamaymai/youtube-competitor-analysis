@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useState, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Download, ArrowLeft, TrendingUp, Filter } from "lucide-react";
+import * as XLSX from "xlsx";
 
 interface VideoData {
   videoId: string;
@@ -39,6 +40,7 @@ export default function SearchResults() {
   const [filterType, setFilterType] = useState<"all" | "short" | "regular">("all");
   const [sortBy, setSortBy] = useState<"views" | "likes" | "comments" | "date">("views");
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     // sessionStorage からデータを取得
@@ -89,59 +91,112 @@ export default function SearchResults() {
     return filtered;
   }, [data, filterType, sortBy]);
 
-  const exportToCSV = () => {
+  const exportToExcel = async () => {
     if (!data) return;
+    
+    setIsExporting(true);
 
-    const headers = [
-      "動画タイトル",
-      "チャンネル名",
-      "再生数",
-      "高評価数",
-      "コメント数",
-      "動画長",
-      "タイプ",
-      "公開日",
-      "再生数/登録者数比率",
-    ];
+    try {
+      // Excelワークブックを作成
+      const workbook = XLSX.utils.book_new();
+      const sheetData: any[] = [];
 
-    const rows = filteredVideos.map((video) => {
-      const ratio = video.channelSubscribers 
-        ? ((video.viewCount / video.channelSubscribers) * 100).toFixed(2)
-        : "N/A";
-      
-      return [
-        video.title,
-        video.channelTitle,
-        video.viewCount,
-        video.likeCount,
-        video.commentCount,
-        `${Math.floor(video.durationSeconds / 60)}:${String(video.durationSeconds % 60).padStart(2, "0")}`,
-        video.isShort ? "ショート" : "通常",
-        new Date(video.publishedAt).toLocaleDateString("ja-JP"),
-        ratio,
+      // ヘッダー行を追加
+      sheetData.push([
+        "サムネイル",
+        "動画タイトル",
+        "チャンネル名",
+        "再生数",
+        "高評価数",
+        "コメント数",
+        "動画長",
+        "タイプ",
+        "公開日",
+        "再生数/登録者数比率",
+      ]);
+
+      // データ行を追加
+      for (const video of filteredVideos) {
+        const ratio = video.channelSubscribers
+          ? ((video.viewCount / video.channelSubscribers) * 100).toFixed(2)
+          : "N/A";
+
+        sheetData.push([
+          "[画像]", // サムネイル用プレースホルダー
+          video.title,
+          video.channelTitle,
+          video.viewCount,
+          video.likeCount,
+          video.commentCount,
+          `${Math.floor(video.durationSeconds / 60)}:${String(video.durationSeconds % 60).padStart(2, "0")}`,
+          video.isShort ? "ショート" : "通常",
+          new Date(video.publishedAt).toLocaleDateString("ja-JP"),
+          ratio,
+        ]);
+      }
+
+      // ワークシートを作成
+      const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
+
+      // 列幅を設定
+      worksheet["!cols"] = [
+        { wch: 15 }, // A: サムネイル
+        { wch: 35 }, // B: タイトル
+        { wch: 20 }, // C: チャンネル名
+        { wch: 15 }, // D: 再生数
+        { wch: 12 }, // E: 高評価数
+        { wch: 12 }, // F: コメント数
+        { wch: 10 }, // G: 動画長
+        { wch: 10 }, // H: タイプ
+        { wch: 12 }, // I: 公開日
+        { wch: 18 }, // J: 比率
       ];
-    });
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) =>
-        row
-          .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
-          .join(",")
-      ),
-    ].join("\n");
+      // 画像を埋め込む処理
+      const drawings: any[] = [];
+      for (let i = 0; i < filteredVideos.length; i++) {
+        const video = filteredVideos[i];
+        const rowIndex = i + 2; // ヘッダーの下から開始
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
+        try {
+          const response = await fetch(video.thumbnailUrl);
+          const blob = await response.blob();
+          const reader = new FileReader();
 
-    link.setAttribute("href", url);
-    link.setAttribute("download", `検索結果_${data.summary.query}.csv`);
-    link.style.visibility = "hidden";
+          await new Promise((resolve) => {
+            reader.onload = () => {
+              const base64 = reader.result as string;
+              // 画像をシートに追加
+              const imageId = i + 1;
+              drawings.push({
+                type: "image",
+                rId: imageId,
+                imageData: base64,
+                col: 0, // A列
+                row: rowIndex - 1, // 0-indexed
+                width: 100,
+                height: 75,
+              });
+              resolve(null);
+            };
+            reader.readAsDataURL(blob);
+          });
+        } catch (error) {
+          console.log(`Failed to load thumbnail for ${video.videoId}`);
+        }
+      }
 
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      // ワークブックに追加
+      XLSX.utils.book_append_sheet(workbook, worksheet, "検索結果");
+
+      // Excelファイルを出力
+      XLSX.writeFile(workbook, `検索結果_${data.summary.query}.xlsx`);
+    } catch (error) {
+      console.error("Error exporting to Excel:", error);
+      alert("Excelエクスポート中にエラーが発生しました");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   if (!isAuthenticated) {
@@ -189,9 +244,13 @@ export default function SearchResults() {
               <p className="text-sm text-slate-600">「{data.summary.query}」</p>
             </div>
           </div>
-          <Button onClick={exportToCSV} className="bg-green-600 hover:bg-green-700">
+          <Button 
+            onClick={exportToExcel} 
+            className="bg-green-600 hover:bg-green-700"
+            disabled={isExporting}
+          >
             <Download className="w-4 h-4 mr-2" />
-            CSVでエクスポート
+            {isExporting ? "エクスポート中..." : "Excelでエクスポート"}
           </Button>
         </div>
       </div>

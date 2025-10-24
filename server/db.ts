@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, youtubeChannels, youtubeVideos, analysisResults, InsertYoutubeChannel, InsertYoutubeVideo, InsertAnalysisResult } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,119 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+/**
+ * YouTubeチャンネルを保存または更新
+ */
+export async function upsertYoutubeChannel(channel: InsertYoutubeChannel): Promise<void> {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot upsert channel: database not available");
+    return;
+  }
+
+  try {
+    await db.insert(youtubeChannels).values(channel).onDuplicateKeyUpdate({
+      set: {
+        channelName: channel.channelName,
+        subscriberCount: channel.subscriberCount,
+        videoCount: channel.videoCount,
+        description: channel.description,
+        thumbnailUrl: channel.thumbnailUrl,
+        updatedAt: new Date(),
+      },
+    });
+  } catch (error) {
+    console.error("[Database] Failed to upsert channel:", error);
+    throw error;
+  }
+}
+
+/**
+ * YouTube動画を保存または更新
+ */
+export async function upsertYoutubeVideo(video: InsertYoutubeVideo): Promise<void> {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot upsert video: database not available");
+    return;
+  }
+
+  try {
+    await db.insert(youtubeVideos).values(video).onDuplicateKeyUpdate({
+      set: {
+        title: video.title,
+        description: video.description,
+        viewCount: video.viewCount,
+        likeCount: video.likeCount,
+        commentCount: video.commentCount,
+        performanceScore: video.performanceScore,
+        updatedAt: new Date(),
+      },
+    });
+  } catch (error) {
+    console.error("[Database] Failed to upsert video:", error);
+    throw error;
+  }
+}
+
+/**
+ * チャンネル内の動画を取得
+ */
+export async function getVideosByChannelId(channelId: string) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get videos: database not available");
+    return [];
+  }
+
+  try {
+    return await db
+      .select()
+      .from(youtubeVideos)
+      .where(eq(youtubeVideos.channelId, channelId))
+      .orderBy(desc(youtubeVideos.viewCount));
+  } catch (error) {
+    console.error("[Database] Failed to get videos:", error);
+    throw error;
+  }
+}
+
+/**
+ * 分析結果を保存
+ */
+export async function saveAnalysisResult(result: InsertAnalysisResult): Promise<void> {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot save analysis result: database not available");
+    return;
+  }
+
+  try {
+    await db.insert(analysisResults).values(result);
+  } catch (error) {
+    console.error("[Database] Failed to save analysis result:", error);
+    throw error;
+  }
+}
+
+/**
+ * ユーザーの分析結果を取得
+ */
+export async function getAnalysisResultsByUserId(userId: number) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get analysis results: database not available");
+    return [];
+  }
+
+  try {
+    return await db
+      .select()
+      .from(analysisResults)
+      .where(eq(analysisResults.userId, userId))
+      .orderBy(desc(analysisResults.createdAt));
+  } catch (error) {
+    console.error("[Database] Failed to get analysis results:", error);
+    throw error;
+  }
+}

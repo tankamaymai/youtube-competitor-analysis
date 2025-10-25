@@ -35,7 +35,7 @@ export default function Home() {
   const [selectedCountry, setSelectedCountry] = useState("");
   const [selectedDuration, setSelectedDuration] = useState("any");
   const [maxResults, setMaxResults] = useState(20);
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(true);
 
   const searchVideosMutation = trpc.youtube.searchVideos.useMutation({
     onSuccess: (data) => {

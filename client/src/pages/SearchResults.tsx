@@ -95,6 +95,7 @@ export default function SearchResults() {
     if (!data) return;
 
     const headers = [
+      "サムネイルURL",
       "動画タイトル",
       "チャンネル名",
       "再生数",
@@ -112,6 +113,7 @@ export default function SearchResults() {
         : "N/A";
       
       return [
+        video.thumbnailUrl,
         video.title,
         video.channelTitle,
         video.viewCount,

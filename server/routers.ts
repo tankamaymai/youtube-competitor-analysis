@@ -88,7 +88,8 @@ export const appRouter = router({
         query: z.string().min(1),
         regionCode: z.string().optional(),
         videoDuration: z.enum(["any", "short", "medium", "long"]).optional(),
-        maxResults: z.number().int().min(1).max(50).default(20),
+        maxResults: z.number().int().min(1).max(100).default(100),
+        publishedAfter: z.string().optional(),
       }))
       .mutation(async ({ input }) => {
         try {
@@ -109,6 +110,10 @@ export const appRouter = router({
 
           if (input.videoDuration && input.videoDuration !== "any") {
             params.append("videoDuration", input.videoDuration);
+          }
+
+          if (input.publishedAfter) {
+            params.append("publishedAfter", input.publishedAfter);
           }
 
           const searchUrl = `${YOUTUBE_API_BASE}/search?${params.toString()}`;

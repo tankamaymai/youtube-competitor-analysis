@@ -28,13 +28,35 @@ const VIDEO_DURATIONS = [
   { value: "long", label: "長い (20分以上)" },
 ];
 
+const PUBLISHED_PERIODS = [
+  { value: "any", label: "すべての期間" },
+  { value: "7", label: "過去7日間" },
+  { value: "14", label: "過去14日間" },
+  { value: "30", label: "過去30日間" },
+  { value: "90", label: "過去90日間" },
+  { value: "180", label: "過去180日間" },
+];
+
+const KEYWORD_SUGGESTIONS = [
+  "ゲーム",
+  "音楽",
+  "料理",
+  "メイク",
+  "旅行",
+  "VLOG",
+  "チュートリアル",
+  "レビュー",
+];
+
 export default function Home() {
   const { user, loading: authLoading, isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCountry, setSelectedCountry] = useState("");
   const [selectedDuration, setSelectedDuration] = useState("any");
-  const [maxResults, setMaxResults] = useState(20);
+  const [maxResults, setMaxResults] = useState(100);
+  const [publishedAfterDays, setPublishedAfterDays] = useState("any");
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [showFilters, setShowFilters] = useState(true);
 
   const searchVideosMutation = trpc.youtube.searchVideos.useMutation({
@@ -53,11 +75,16 @@ export default function Home() {
     e.preventDefault();
     if (!searchQuery.trim()) return;
 
+    const publishedAfter = publishedAfterDays !== "any" 
+      ? new Date(Date.now() - parseInt(publishedAfterDays) * 24 * 60 * 60 * 1000).toISOString()
+      : undefined;
+
     searchVideosMutation.mutate({
       query: searchQuery.trim(),
       regionCode: selectedCountry || undefined,
       videoDuration: selectedDuration as "any" | "short" | "medium" | "long",
       maxResults,
+      publishedAfter,
     });
   };
 
@@ -123,14 +150,36 @@ export default function Home() {
                     <label className="block text-sm font-medium text-slate-700 mb-2">
                       検索キーワード
                     </label>
-                    <Input
-                      type="text"
-                      placeholder="例：ゲーム、音楽、チュートリアル"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      disabled={searchVideosMutation.isPending}
-                      className="w-full"
-                    />
+                    <div className="relative">
+                      <Input
+                        type="text"
+                        placeholder="例：ゲーム、音楽、チュートリアル"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onFocus={() => setShowSuggestions(true)}
+                        onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                        disabled={searchVideosMutation.isPending}
+                        className="w-full"
+                      />
+                      {showSuggestions && searchQuery.length === 0 && (
+                        <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg">
+                          <div className="p-2 text-xs text-slate-500 border-b">人気のキーワード</div>
+                          {KEYWORD_SUGGESTIONS.map((keyword) => (
+                            <button
+                              key={keyword}
+                              type="button"
+                              onClick={() => {
+                                setSearchQuery(keyword);
+                                setShowSuggestions(false);
+                              }}
+                              className="w-full text-left px-3 py-2 text-sm hover:bg-slate-100 transition-colors"
+                            >
+                              {keyword}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -187,14 +236,32 @@ export default function Home() {
 
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-2">
-                          取得件数 (1～50)
+                          公開期間
+                        </label>
+                        <select
+                          value={publishedAfterDays}
+                          onChange={(e) => setPublishedAfterDays(e.target.value)}
+                          disabled={searchVideosMutation.isPending}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+                        >
+                          {PUBLISHED_PERIODS.map((period) => (
+                            <option key={period.value} value={period.value}>
+                              {period.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                          取得件数 (1～100)
                         </label>
                         <Input
                           type="number"
                           min="1"
-                          max="50"
+                          max="100"
                           value={maxResults}
-                          onChange={(e) => setMaxResults(Math.min(50, parseInt(e.target.value) || 1))}
+                          onChange={(e) => setMaxResults(Math.min(100, parseInt(e.target.value) || 1))}
                           disabled={searchVideosMutation.isPending}
                           className="w-full"
                         />

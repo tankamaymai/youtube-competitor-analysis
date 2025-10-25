@@ -91,6 +91,61 @@ export default function SearchResults() {
     return filtered;
   }, [data, filterType, sortBy]);
 
+  const exportToCSV = () => {
+    if (!data) return;
+
+    const headers = [
+      "動画タイトル",
+      "チャンネル名",
+      "再生数",
+      "高評価数",
+      "コメント数",
+      "動画長",
+      "タイプ",
+      "公開日",
+      "再生数/登録者数比率",
+    ];
+
+    const rows = filteredVideos.map((video) => {
+      const ratio = video.channelSubscribers
+        ? ((video.viewCount / video.channelSubscribers) * 100).toFixed(2)
+        : "N/A";
+      
+      return [
+        video.title,
+        video.channelTitle,
+        video.viewCount,
+        video.likeCount,
+        video.commentCount,
+        `${Math.floor(video.durationSeconds / 60)}:${String(video.durationSeconds % 60).padStart(2, "0")}`,
+        video.isShort ? "ショート" : "通常",
+        new Date(video.publishedAt).toLocaleDateString("ja-JP"),
+        ratio,
+      ];
+    });
+
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((row) =>
+        row
+          .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+          .join(",")
+      ),
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+
+    link.setAttribute("href", url);
+    link.setAttribute("download", `検索結果_${data.summary.query}.csv`);
+    link.style.visibility = "hidden";
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const exportToExcel = async () => {
     if (!data) return;
     
@@ -244,14 +299,24 @@ export default function SearchResults() {
               <p className="text-sm text-slate-600">「{data.summary.query}」</p>
             </div>
           </div>
-          <Button 
-            onClick={exportToExcel} 
-            className="bg-green-600 hover:bg-green-700"
-            disabled={isExporting}
-          >
-            <Download className="w-4 h-4 mr-2" />
-            {isExporting ? "エクスポート中..." : "Excelでエクスポート"}
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              onClick={exportToCSV} 
+              className="bg-blue-600 hover:bg-blue-700"
+              disabled={isExporting}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              CSVでエクスポート
+            </Button>
+            <Button 
+              onClick={exportToExcel} 
+              className="bg-green-600 hover:bg-green-700"
+              disabled={isExporting}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              {isExporting ? "エクスポート中..." : "Excelでエクスポート"}
+            </Button>
+          </div>
         </div>
       </div>
 

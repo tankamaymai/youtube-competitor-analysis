@@ -167,7 +167,14 @@ export const appRouter = router({
           }
 
           // 動画の詳細情報（統計情報を含む）を取得
-          const videoStats = await getVideoStats(videoIds);
+          // YouTube APIは1回のリクエストで最大50件までしか処理できないので、複数回に分ける
+          let videoStats: any[] = [];
+          for (let i = 0; i < videoIds.length; i += 50) {
+            const batch = videoIds.slice(i, i + 50);
+            const batchStats = await getVideoStats(batch);
+            videoStats = videoStats.concat(batchStats);
+            console.log(`[YouTube Search] Fetched stats for ${batchStats.length} videos (batch ${Math.floor(i/50) + 1})`);
+          }
           
           if (!videoStats || videoStats.length === 0) {
             console.log("[YouTube Search] No video stats found");

@@ -98,6 +98,7 @@ export default function SearchResults() {
       "サムネイルURL",
       "動画タイトル",
       "チャンネル名",
+      "チャンネル登録者数",
       "再生数",
       "高評価数",
       "コメント数",
@@ -116,6 +117,7 @@ export default function SearchResults() {
         video.thumbnailUrl,
         video.title,
         video.channelTitle,
+        video.channelSubscribers || 0,
         video.viewCount,
         video.likeCount,
         video.commentCount,
@@ -163,6 +165,7 @@ export default function SearchResults() {
         "サムネイル",
         "動画タイトル",
         "チャンネル名",
+        "チャンネル登録者数",
         "再生数",
         "高評価数",
         "コメント数",
@@ -182,6 +185,7 @@ export default function SearchResults() {
           "[画像]", // サムネイル用プレースホルダー
           video.title,
           video.channelTitle,
+          video.channelSubscribers || 0,
           video.viewCount,
           video.likeCount,
           video.commentCount,
@@ -197,16 +201,17 @@ export default function SearchResults() {
 
       // 列幅を設定
       worksheet["!cols"] = [
-        { wch: 15 }, // A: サムネイル
+        { wch: 10 }, // A: サムネイル
         { wch: 35 }, // B: タイトル
         { wch: 20 }, // C: チャンネル名
-        { wch: 15 }, // D: 再生数
-        { wch: 12 }, // E: 高評価数
-        { wch: 12 }, // F: コメント数
-        { wch: 10 }, // G: 動画長
-        { wch: 10 }, // H: タイプ
-        { wch: 12 }, // I: 公開日
-        { wch: 18 }, // J: 比率
+        { wch: 15 }, // D: チャンネル登録者数
+        { wch: 15 }, // E: 再生数
+        { wch: 12 }, // F: 高評価数
+        { wch: 12 }, // G: コメント数
+        { wch: 10 }, // H: 動画長
+        { wch: 10 }, // I: タイプ
+        { wch: 12 }, // J: 公開日
+        { wch: 18 }, // K: 比率
       ];
 
       // 画像を埋め込む処理
@@ -479,6 +484,11 @@ export default function SearchResults() {
                                 >
                                   {video.channelTitle}
                                 </a>
+                                {video.channelSubscribers !== undefined && (
+                                  <span className="ml-2 text-xs text-slate-500">
+                                    ({(video.channelSubscribers / 10000).toFixed(1)}万人)
+                                  </span>
+                                )}
                               </p>
                             </div>
                             <span

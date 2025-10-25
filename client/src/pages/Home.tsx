@@ -58,6 +58,8 @@ export default function Home() {
   const [publishedAfterDays, setPublishedAfterDays] = useState("any");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showFilters, setShowFilters] = useState(true);
+  const [minSubscribers, setMinSubscribers] = useState<string>("");
+  const [maxSubscribers, setMaxSubscribers] = useState<string>("");
 
   const searchVideosMutation = trpc.youtube.searchVideos.useMutation({
     onSuccess: (data) => {
@@ -85,6 +87,8 @@ export default function Home() {
       videoDuration: selectedDuration as "any" | "short" | "medium" | "long",
       maxResults,
       publishedAfter,
+      minSubscribers: minSubscribers ? parseInt(minSubscribers) : undefined,
+      maxSubscribers: maxSubscribers ? parseInt(maxSubscribers) : undefined,
     });
   };
 
@@ -250,6 +254,36 @@ export default function Home() {
                             </option>
                           ))}
                         </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                          チャンネル登録者数 (最小)
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          placeholder="例: 10000"
+                          value={minSubscribers}
+                          onChange={(e) => setMinSubscribers(e.target.value)}
+                          disabled={searchVideosMutation.isPending}
+                          className="w-full"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                          チャンネル登録者数 (最大)
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          placeholder="例: 1000000"
+                          value={maxSubscribers}
+                          onChange={(e) => setMaxSubscribers(e.target.value)}
+                          disabled={searchVideosMutation.isPending}
+                          className="w-full"
+                        />
                       </div>
 
                       <div>

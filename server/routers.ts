@@ -90,48 +90,76 @@ export const appRouter = router({
         videoDuration: z.enum(["any", "short", "medium", "long"]).optional(),
         maxResults: z.number().int().min(1).max(100).default(100),
         publishedAfter: z.string().optional(),
+        minSubscribers: z.number().int().min(0).optional(),
+        maxSubscribers: z.number().int().min(0).optional(),
       }))
       .mutation(async ({ input }) => {
         try {
           console.log("[YouTube Search] Query:", input.query);
           console.log("[YouTube Search] API Key exists:", !!YOUTUBE_API_KEY);
+          console.log("[YouTube Search] Requested maxResults:", input.maxResults);
           
-          const params = new URLSearchParams({
-            part: "snippet",
-            q: input.query,
-            type: "video",
-            maxResults: input.maxResults.toString(),
-            key: YOUTUBE_API_KEY || "",
-          });
+          let allVideoIds: string[] = [];
+          let nextPageToken: string | undefined = undefined;
+          const requestsNeeded = Math.ceil(input.maxResults / 50);
+          
+          // YouTube APIは1回のリクエストで最大50件まで取得可能
+          // 100件を取得するには、複数回のリクエストが必要
+          for (let i = 0; i < requestsNeeded; i++) {
+            const remainingResults = input.maxResults - allVideoIds.length;
+            const currentMaxResults = Math.min(50, remainingResults);
+            
+            const params = new URLSearchParams({
+              part: "snippet",
+              q: input.query,
+              type: "video",
+              maxResults: currentMaxResults.toString(),
+              key: YOUTUBE_API_KEY || "",
+            });
 
-          if (input.regionCode) {
-            params.append("regionCode", input.regionCode);
-          }
+            if (input.regionCode) {
+              params.append("regionCode", input.regionCode);
+            }
 
-          if (input.videoDuration && input.videoDuration !== "any") {
-            params.append("videoDuration", input.videoDuration);
-          }
+            if (input.videoDuration && input.videoDuration !== "any") {
+              params.append("videoDuration", input.videoDuration);
+            }
 
-          if (input.publishedAfter) {
-            params.append("publishedAfter", input.publishedAfter);
-          }
+            if (input.publishedAfter) {
+              params.append("publishedAfter", input.publishedAfter);
+            }
+            
+            if (nextPageToken) {
+              params.append("pageToken", nextPageToken);
+            }
 
-          const searchUrl = `${YOUTUBE_API_BASE}/search?${params.toString()}`;
-          console.log("[YouTube Search] URL:", searchUrl.substring(0, 100) + "...");
-          
-          const searchResponse = await fetch(searchUrl);
-          console.log("[YouTube Search] Response status:", searchResponse.status);
-          
-          const searchData = await searchResponse.json();
-          console.log("[YouTube Search] Response data:", searchData);
-          
-          if (!searchResponse.ok) {
-            console.error("[YouTube Search] API Error:", searchData);
-            throw new Error(searchData.error?.message || "YouTube API error");
+            const searchUrl = `${YOUTUBE_API_BASE}/search?${params.toString()}`;
+            console.log(`[YouTube Search] Request ${i + 1}/${requestsNeeded}:`, searchUrl.substring(0, 100) + "...");
+            
+            const searchResponse = await fetch(searchUrl);
+            console.log("[YouTube Search] Response status:", searchResponse.status);
+            
+            const searchData = await searchResponse.json();
+            
+            if (!searchResponse.ok) {
+              console.error("[YouTube Search] API Error:", searchData);
+              throw new Error(searchData.error?.message || "YouTube API error");
+            }
+            
+            const videoIds = searchData.items?.map((item: any) => item.id.videoId) || [];
+            allVideoIds = allVideoIds.concat(videoIds);
+            console.log(`[YouTube Search] Found ${videoIds.length} videos in request ${i + 1}, total: ${allVideoIds.length}`);
+            
+            nextPageToken = searchData.nextPageToken;
+            
+            // 次のページがない、または必要な件数に達した場合は終了
+            if (!nextPageToken || allVideoIds.length >= input.maxResults) {
+              break;
+            }
           }
           
-          const videoIds = searchData.items?.map((item: any) => item.id.videoId) || [];
-          console.log("[YouTube Search] Found video IDs:", videoIds.length);
+          const videoIds = allVideoIds.slice(0, input.maxResults);
+          console.log("[YouTube Search] Final video count:", videoIds.length);
 
           if (videoIds.length === 0) {
             console.log("[YouTube Search] No videos found");
@@ -164,7 +192,7 @@ export const appRouter = router({
             }
           }
           
-          const videos = videoStats.map((video: any) => {
+          let videos = videoStats.map((video: any) => {
             const duration = video.contentDetails?.duration || "PT0S";
             const durationSeconds = parseDuration(duration);
             const isShort: boolean = durationSeconds <= 60;
@@ -188,6 +216,21 @@ export const appRouter = router({
               channelSubscribers: subscriberCount,
             };
           });
+
+          // チャンネル登録者数でフィルタリング
+          if (input.minSubscribers !== undefined || input.maxSubscribers !== undefined) {
+            videos = videos.filter((v: any) => {
+              const subscribers = v.channelSubscribers;
+              if (input.minSubscribers !== undefined && subscribers < input.minSubscribers) {
+                return false;
+              }
+              if (input.maxSubscribers !== undefined && subscribers > input.maxSubscribers) {
+                return false;
+              }
+              return true;
+            });
+            console.log(`[YouTube Search] After subscriber filter: ${videos.length} videos`);
+          }
 
           return {
             videos,
